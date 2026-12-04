@@ -1,6 +1,6 @@
 # Xiaomi Bluetooth Remote 2 Pro for Codex on Linux
 
-<img src=".github/assets/quantbeast.png" alt="QuantBeast" width="96" height="96">
+<img src=".github/assets/quantbeast.png" alt="QuantBeast" width="360">
 
 [简体中文](README.md) · **English**
 

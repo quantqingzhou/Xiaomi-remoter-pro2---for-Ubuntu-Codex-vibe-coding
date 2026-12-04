@@ -1,6 +1,6 @@
 # 小米蓝牙遥控器 2 Pro · Linux 版 Codex 语音编程工具
 
-<img src=".github/assets/quantbeast.png" alt="QuantBeast" width="96" height="96">
+<img src=".github/assets/quantbeast.png" alt="QuantBeast" width="360">
 
 **简体中文** · [English](README.en.md)
 
