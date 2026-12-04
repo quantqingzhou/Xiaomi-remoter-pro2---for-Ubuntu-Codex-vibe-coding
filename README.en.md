@@ -1,5 +1,7 @@
 # Xiaomi Bluetooth Remote 2 Pro for Codex on Linux
 
+<img src=".github/assets/quantbeast.png" alt="QuantBeast" width="96" height="96">
+
 [简体中文](README.md) · **English**
 
 **Designed for Linux users of the Codex desktop client.** Use a Xiaomi Bluetooth Remote 2 Pro for voice coding: hold its voice button to dictate, release to finish, and press the center button to send.

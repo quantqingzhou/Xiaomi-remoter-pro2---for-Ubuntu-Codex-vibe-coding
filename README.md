@@ -1,5 +1,7 @@
 # 小米蓝牙遥控器 2 Pro · Linux 版 Codex 语音编程工具
 
+<img src=".github/assets/quantbeast.png" alt="QuantBeast" width="96" height="96">
+
 **简体中文** · [English](README.en.md)
 
 **专为 Linux 版 Codex 用户设计。** 把小米蓝牙遥控器 2 Pro 的麦克风和按键接入 Codex 听写，按住说话、松开转写、按确认键发送，用中文语音完成 vibe coding。项目标识为 `xiaomi-codex-remote`。
