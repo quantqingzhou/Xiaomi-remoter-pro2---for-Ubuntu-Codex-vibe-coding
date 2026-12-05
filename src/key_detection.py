@@ -38,11 +38,13 @@ def mouse_mode_active():
 
 class EventDevice:
     """检测开始前已按住的键仍交回原流程松开；检测中按下的键整次吞掉。"""
-    def __init__(self, device, keyboard, mappings, focus):
+    def __init__(self, device, keyboard, mappings, focus, *, voice_passthrough=lambda: False):
         self.device, self.keyboard, self.mappings, self.focus = device, keyboard, mappings, focus
         self.suppressed = set()
         self.forwarded = set()
         self.routed = set()
+        self.voice_forwarded = set()
+        self.voice_passthrough = voice_passthrough
         if hasattr(keyboard, 'set_physical_reader'):
             keyboard.set_physical_reader(getattr(device, 'active_keys', None))
 
@@ -72,7 +74,13 @@ class EventDevice:
                 elif event.value == 0:
                     self.suppressed.discard(event.code)
                 continue
-            if hasattr(self.keyboard, 'intercept') and self.keyboard.intercept(event):
+            # 通话语音键整次按下和松开走同一路径，切换窗口后也成对释放。
+            if event.code in (63, 173, 191) and event.value == 1 and self.voice_passthrough():
+                self.voice_forwarded.add(event.code)
+            call_voice = event.code in self.voice_forwarded
+            if event.value == 0:
+                self.voice_forwarded.discard(event.code)
+            if not call_voice and hasattr(self.keyboard, 'intercept') and self.keyboard.intercept(event):
                 continue
             self.mappings.refresh()
             if event.value == 1:

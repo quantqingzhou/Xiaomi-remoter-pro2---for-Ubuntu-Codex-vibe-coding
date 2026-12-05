@@ -17,6 +17,8 @@ from remote_config import load_config, normalize_address
 from playback_protection import is_protected
 from keymap_config import MappingStore, OUTPUT_CODES
 from key_detection import mouse_mode_active
+from input_focus import focused_input_context
+from slack_audio import slack_capture_active
 
 RELEASE_GRACE_SECONDS = 1.5
 MAX_HOLD_SECONDS = 90
@@ -26,14 +28,14 @@ RUNTIME = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}')) / 
 SOCKET = RUNTIME / 'keys.sock'
 
 
-def focused_window_context():
+def x11_window_context():
     """精确匹配已配置的窗口类名；微信扩展默认关闭。"""
     try:
         active = subprocess.check_output(['xprop', '-root', '_NET_ACTIVE_WINDOW'], text=True, timeout=1)
         match = re.search(r'# (0x[0-9a-fA-F]+)', active)
-        if not match:
+        if not match or int(match.group(1), 16) == 0:
             return None
-        wm_class = subprocess.check_output(['xprop', '-id', match.group(1), 'WM_CLASS'], text=True, timeout=1)
+        wm_class = subprocess.check_output(['xprop', '-id', match.group(1), 'WM_CLASS', '_NET_WM_WINDOW_TYPE'], text=True, timeout=1)
         classes = [value.lower() for value in re.findall(r'"([^"\n]*)"', wm_class)]
         config = load_config()
         if any(value in config.codex_wm_classes for value in classes):
@@ -42,9 +44,45 @@ def focused_window_context():
             return 'wechat'
         if any(value in getattr(config, 'claude_wm_classes', ()) for value in classes):
             return 'claude'
+        if getattr(config, 'general_vinput', False):
+            kinds = set(re.findall(r'_NET_WM_WINDOW_TYPE_[A-Z_]+', wm_class))
+            allowed = {'_NET_WM_WINDOW_TYPE_NORMAL', '_NET_WM_WINDOW_TYPE_DIALOG'}
+            if classes and (not kinds or kinds <= allowed):
+                return 'vinput:' + match.group(1).lower()
         return None
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+def _input_context_if_enabled():
+    try:
+        config = load_config()
+        if not getattr(config, 'general_vinput', False):
+            return None
+        routes = {name: app for app, names in [
+            ('codex', config.codex_wm_classes), ('wechat', config.wechat_wm_classes),
+            ('claude', getattr(config, 'claude_wm_classes', ()))] for name in names}
+        return focused_input_context(routes)
+    except ValueError:
+        return None
+
+
+def focused_window_context():
+    """语音用稳定窗口 ID，避免编辑器懒创建输入法上下文时提前松键。"""
+    window = x11_window_context()
+    if window in {'codex', 'wechat', 'claude'}:
+        return window
+    field = _input_context_if_enabled()
+    return None if field == 'blocked' else window or field
+
+
+def focused_editing_context():
+    """编辑按键需要真实输入框，语音按键继续使用稳定的窗口身份。"""
+    window = x11_window_context()
+    if window in {'codex', 'wechat', 'claude'}:
+        return window
+    field = _input_context_if_enabled()
+    return None if field == 'blocked' else field or window
 
 
 def gnome_overview_active():
@@ -120,7 +158,8 @@ class RemoteState:
 
 class KeyRelay:
     def __init__(self, keyboard, focus, remote_pressed, clock=time.monotonic, *, playback_safe=None, mappings=None,
-                 navigation_active=lambda: False, overview_active=lambda: False):
+                 navigation_active=lambda: False, overview_active=lambda: False,
+                 editing_focus=None, call_active=lambda: False):
         self.keyboard, self.focus, self.remote_pressed, self.clock = keyboard, focus, remote_pressed, clock
         # 未明确确认保护有效时，不触发可能压低其他软件声音的客户端听写。
         self.playback_safe = playback_safe if playback_safe is not None else lambda: False
@@ -128,6 +167,8 @@ class KeyRelay:
         self.mappings = mappings
         self.navigation_active = navigation_active
         self.overview_active = overview_active
+        self.editing_focus = editing_focus
+        self.call_active = call_active
         self.held_code = None
         self.held_codes = ()
         self.held_context = None
@@ -139,11 +180,13 @@ class KeyRelay:
         self.keyboard.write(evdev.ecodes.EV_KEY, code, int(down))
         self.keyboard.syn()
 
-    def _focus_context(self):
-        value = self.focus()
+    def _focus_context(self, *, editing=False):
+        value = (self.editing_focus if editing and self.editing_focus is not None else self.focus)()
         # 保持与原先提供布尔值的 Codex 焦点回调兼容。
         if value is True:
             return 'codex'
+        if isinstance(value, str) and re.fullmatch(r'vinput:(?:0x[0-9a-f]+|ic:[0-9a-f]{32})', value):
+            return value
         return value if isinstance(value, str) and value in {'codex', 'wechat', 'claude'} else None
 
     def _held_key_name(self):
@@ -193,6 +236,14 @@ class KeyRelay:
     def apply(self, action, stamp):
         # 客户端时间戳反映子进程调度时间，不能代表 HID 事件的先后顺序。
         # 根据物理按键状态判断是否忽略迟到的开始或停止命令。
+        # SayAll 已打开遥控器音频；Slack 抱团或麦克风检测只需收音。
+        if action == 'start':
+            call = self.call_active()
+            if call is not False:
+                self.release()
+                self.wait_for_release = self.remote_pressed() is True
+                return ('Slack 正在使用麦克风：按住发言、松开停止，不触发听写' if call is True
+                        else '无法确认通话状态：本次只提供麦克风，不触发听写')
         if action in ('start', 'send') and self.navigation_active():
             if action == 'start':
                 self.wait_for_release = True
@@ -241,7 +292,7 @@ class KeyRelay:
             if self.held or self.wait_for_release:
                 return '跳过确认键：听写键仍按住'
             self.mappings.refresh()
-            context = self._focus_context()
+            context = self._focus_context(editing=True)
             codes = ((evdev.ecodes.KEY_ENTER,) if context == 'claude'
                      else self.mappings.codes('confirm', context))
             pressed = []
@@ -256,7 +307,7 @@ class KeyRelay:
         if action == 'send':
             if self.held or self.wait_for_release:
                 return '跳过 Enter：听写键仍按住'
-            if self._focus_context() is None:
+            if self._focus_context(editing=True) not in {'codex', 'wechat', 'claude'}:
                 return '跳过 Enter：当前窗口未启用遥控器发送'
             self.key(evdev.ecodes.KEY_ENTER, True)
             self.key(evdev.ecodes.KEY_ENTER, False)
@@ -302,7 +353,9 @@ def serve():
                                  product=config.product_id)
             relay = KeyRelay(keyboard, focused_window_context, remote.pressed,
                              playback_safe=lambda: is_protected(Path(config.dictation_helper)), mappings=MappingStore(),
-                             navigation_active=mouse_mode_active, overview_active=gnome_overview_active)
+                             navigation_active=mouse_mode_active, overview_active=gnome_overview_active,
+                             editing_focus=focused_editing_context,
+                             call_active=slack_capture_active if config.slack_huddles else lambda: False)
             running = True
 
             def shutdown(_signum, _frame):

@@ -4,6 +4,7 @@ import copy
 import fcntl
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import threading
@@ -36,6 +37,11 @@ KEYS.update({c: getattr(E, 'KEY_' + c) for c in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ01234
 KEYS.update({f'F{i}': getattr(E, f'KEY_F{i}') for i in range(1, 13) if i != 5})
 OUTPUT_CODES = sorted(set(KEYS.values()) | set(MODIFIERS.values()))
 NAVIGATION_DEFAULTS = {'enabled': False, 'pointer_speed': 3, 'scroll_speed': 3}
+
+
+def editing_context(context):
+    """已确认的 Fcitx 输入框；单独的应用窗口不启用编辑按键。"""
+    return isinstance(context, str) and bool(re.fullmatch(r'vinput:ic:[0-9a-f]{32}', context))
 
 
 def navigation_options(data):
@@ -242,9 +248,11 @@ class MappingStore:
         if action != 'default':
             return shortcut_codes(action)
         if button == 'confirm':
-            return (E.KEY_ENTER,) if context in {'codex', 'wechat'} else ()
+            return (E.KEY_ENTER,) if context in {'codex', 'wechat'} or editing_context(context) else ()
         if button == 'power':
             return ()  # 沿用 SayAll 的电源键拦截行为。
-        if button == 'back' and context in {'codex', 'wechat'}:
+        if button == 'back' and (context in {'codex', 'wechat'} or editing_context(context)):
             return (E.KEY_BACKSPACE,)
+        if button == 'menu' and editing_context(context):
+            return (E.KEY_LEFTSHIFT, E.KEY_F10)
         return (original,) if original is not None else ()

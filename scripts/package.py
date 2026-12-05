@@ -22,7 +22,8 @@ def source_files(root):
         relative = path.relative_to(root)
         if ('__pycache__' in relative.parts or not path.is_file()
                 or (str(relative) not in ROOT_FILES and not (
-                    relative.parts[0] in SOURCE_DIRS and path.suffix in SOURCE_SUFFIXES))):
+                    relative.parts[0] in SOURCE_DIRS and (path.suffix in SOURCE_SUFFIXES
+                    or (relative.parts[:2] == ('.github', 'assets') and path.suffix == '.png'))))):
             continue
         if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
             raise ValueError('源码包不接受符号链接：' + str(relative))

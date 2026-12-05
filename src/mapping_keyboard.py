@@ -3,7 +3,7 @@
 import threading
 import time
 from evdev import ecodes as E
-from keymap_config import OUTPUT_CODES
+from keymap_config import OUTPUT_CODES, editing_context
 from mouse_navigation import MouseNavigation
 
 REPEATABLE = {E.KEY_BACKSPACE, E.KEY_DELETE, E.KEY_UP, E.KEY_DOWN, E.KEY_LEFT,
@@ -40,6 +40,8 @@ class MappingKeyboard:
 
     def context(self):
         value = self.focus()
+        if editing_context(value):
+            return value
         return 'codex' if value is True else value if value in ('codex', 'wechat', 'claude') else 'other'
 
     def _press(self, codes):

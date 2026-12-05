@@ -30,6 +30,12 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(tar.extractfile(prefix + name).read(), (self.root / name).read_bytes())
                 self.assertEqual(archive.read(prefix + name), (self.root / name).read_bytes())
 
+    def test_repository_homepage_png_is_included(self):
+        image=self.root/'.github/assets/brand.png'
+        image.parent.mkdir(parents=True)
+        image.write_bytes(b'example public asset')
+        self.assertIn(image,package.source_files(self.root))
+
     def test_private_runtime_files_are_excluded(self):
         for name in ('.env', 'diagnostics/private.json', 'backups/token.md', 'src/__pycache__/private.py'):
             p = self.root / name

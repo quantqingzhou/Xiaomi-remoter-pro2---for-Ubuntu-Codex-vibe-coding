@@ -35,15 +35,20 @@ class Settings:
     dictation_helper: str = DEFAULT_DICTATION_HELPER
     wechat_wm_classes: tuple = ()
     claude_wm_classes: tuple = ()
+    general_vinput: bool = False
+    slack_huddles: bool = False
 
     @classmethod
     def from_dict(cls, data):
         if not isinstance(data, dict):
             raise ValueError('配置必须是 JSON 对象')
-        allowed = {'remote_address', 'vendor_id', 'product_id', 'codex_wm_classes', 'sayall_bridge', 'sayall_config', 'dictation_helper', 'wechat_wm_classes', 'claude_wm_classes'}
+        allowed = {'remote_address', 'vendor_id', 'product_id', 'codex_wm_classes', 'sayall_bridge', 'sayall_config', 'dictation_helper', 'wechat_wm_classes', 'claude_wm_classes', 'general_vinput', 'slack_huddles'}
         unknown = set(data) - allowed
         if unknown:
             raise ValueError('未知配置项：' + ', '.join(sorted(unknown)))
+        for key in ('general_vinput', 'slack_huddles'):
+            if type(data.get(key, False)) is not bool:
+                raise ValueError(key + ' 必须为 true 或 false')
         address = normalize_address(data.get('remote_address'))
         classes = data.get('codex_wm_classes', ['chatgpt'])
         if not isinstance(classes, list) or not classes or not all(isinstance(x, str) and x.strip() for x in classes):
@@ -75,7 +80,8 @@ class Settings:
             raise ValueError('dictation_helper 必须是客户端 native/dictation-ducking 的绝对路径')
         return cls(address, device_id(data.get('vendor_id', '2717')),
                    device_id(data.get('product_id', '32b8')),
-                   classes, bridge, shared, helper, wechat, claude)
+                   classes, bridge, shared, helper, wechat, claude,
+                   data.get('general_vinput', False), data.get('slack_huddles', False))
 
     def to_dict(self):
         return {'remote_address': self.remote_address, 'vendor_id': f'{self.vendor_id:04x}',
@@ -83,7 +89,8 @@ class Settings:
                 'codex_wm_classes': list(self.codex_wm_classes), 'sayall_bridge': self.sayall_bridge,
                 'sayall_config': self.sayall_config, 'dictation_helper': self.dictation_helper,
                 'wechat_wm_classes': list(self.wechat_wm_classes),
-                'claude_wm_classes': list(self.claude_wm_classes)}
+                'claude_wm_classes': list(self.claude_wm_classes),
+                'general_vinput': self.general_vinput, 'slack_huddles': self.slack_huddles}
 
 
 def config_path():

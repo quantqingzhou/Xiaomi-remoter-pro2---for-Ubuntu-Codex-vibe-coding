@@ -64,15 +64,15 @@ def button_view(data, profile, mode, button):
         if button == 'back' and profile != 'wechat':
             return ButtonView('Esc / 取消', '取消 / Esc',
                 '关闭菜单或取消当前操作；长按主页键退出鼠标模式。'
-                + (' 已启用 Claude 接入的窗口例外：返回键为退格。' if profile == 'other' else ''), False, True)
+                + (' 已启用 Claude 接入的窗口或普通输入框扩展识别的编辑框例外：返回键为退格。' if profile == 'other' else ''), False, True)
         if button == 'voice':
             return ButtonView('退出后听写', '先退出鼠标模式，再听写',
-                '点击输入框，长按主页键退出鼠标模式，再按住语音键说话。此模式按语音键只显示提示。', False, True)
+                '点击输入框，长按主页键退出鼠标模式，再按住语音键说话。日常听写只显示提示，需先退出此模式；启用 Slack 抱团适配且 Slack 正在收音时，语音键仍可按住发言。', False, True)
     if button == 'voice':
         text = '按住听写' if supported else '按住收音'
         detail = ('按住说话，松开结束 Codex 听写。' if profile == 'codex' else
                   '微信扩展启用后，按住说话，松开结束听写。' if profile == 'wechat' else
-                  '使用遥控器麦克风，不触发听写快捷键。')
+                  '默认使用遥控器麦克风。启用普通输入框扩展后，按住右 Alt 听写、松开转写；启用 Slack 抱团适配且 Slack 正在收音时，只发言、不触发文字听写。')
         return ButtonView(text, text, detail, False)
     action = data['profiles'][profile].get(button, 'default')
     if action == 'default':
@@ -102,6 +102,9 @@ def button_view(data, profile, mode, button):
         short += '\n长按' + ('退出' if mouse else '切换')
         detail = '长按约 0.6 秒切换模式，不同时触发短按动作；切换前先松开其他按键。'
         edit_label = '短按时执行（两种模式共用）'
+    if profile == 'other' and data['profiles'][profile].get(button, 'default') == 'default':
+        if button in ('confirm', 'back', 'menu'):
+            detail += ' 启用普通输入框扩展并识别到编辑光标时，默认确认为回车、返回为退格、菜单为文本右键菜单；用户自定义优先。'
     if button == 'home':
         detail += ' 短按设为 Super 可打开 GNOME 活动概览。' + OVERVIEW_HINT
     elif button == 'confirm' and not mouse:

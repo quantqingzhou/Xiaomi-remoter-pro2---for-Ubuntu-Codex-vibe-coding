@@ -46,6 +46,7 @@ def contextual_remote_hid(base_hid, focus, config=None, mappings=None):
 
     from mapping_keyboard import MappingCapabilities, MappingKeyboard
     from key_detection import EventDevice
+    from slack_audio import slack_capture_active
 
     class ContextualRemoteHid(base_hid):
         def _attach(self):
@@ -56,7 +57,9 @@ def contextual_remote_hid(base_hid, focus, config=None, mappings=None):
             if mappings is None:
                 return super()._read_events()
             original = self.dev
-            proxy = EventDevice(original, self.ui, mappings, focus)
+            proxy = EventDevice(original, self.ui, mappings, focus,
+                                voice_passthrough=lambda: getattr(config, 'slack_huddles', False)
+                                and slack_capture_active() is True)
             self.dev = proxy
             try:
                 return super()._read_events()
@@ -125,7 +128,7 @@ def main():
     from startup_guard import guarded_bridge
     upstream.Bridge = guarded_bridge(upstream.Bridge, config, run_with_disconnect_guard)
     from keymap_config import MappingStore
-    upstream.RemoteHid = contextual_remote_hid(upstream.RemoteHid, keys.focused_window_context, config,
+    upstream.RemoteHid = contextual_remote_hid(upstream.RemoteHid, keys.focused_editing_context, config,
                                                mappings=MappingStore())
     return upstream.main()
 

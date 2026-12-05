@@ -26,7 +26,7 @@ RUNTIME_FILES = ['codex-ptt-key.py', 'sayall-reconnect.py', 'contextual_back.py'
                  'playback_protection.py', 'no_duck_helper.py', 'status_notifier.py', 'startup_guard.py', 'keymap_config.py',
                  'mapping_keyboard.py', 'key_detection.py', 'key_settings.py', 'product_photo.py', 'settings_status.py',
                  'service_controls.py', 'mouse_navigation.py', 'mouse_indicator.py', 'mouse_overlay.py',
-                 'key_presentation.py']
+                 'key_presentation.py', 'input_focus.py', 'slack_audio.py']
 OWNED_FIELDS = ['address', 'voice_engine', 'voice_start_command', 'voice_stop_command', 'trigger_mode']
 
 
@@ -359,6 +359,10 @@ def main():
                          help='可选微信扩展的精确窗口类名，可重复指定；需自行安装配置 Fcitx5 Vinput，默认关闭')
     install.add_argument('--claude-window-class', action='append', default=[], metavar='窗口类名',
                          help='可选 Claude 桌面扩展，映射 Ctrl+D 按住听写、Enter 发送及返回键退格，默认关闭；需先验证客户端快捷键')
+    install.add_argument('--general-vinput', action='store_true',
+                         help='启用普通输入框的 Vinput 听写和编辑按键；须预先配置右 Alt 与 Hold 模式')
+    install.add_argument('--slack-huddles', action='store_true',
+                         help='Slack 桌面收音时仅传麦克风音频，避免误触发文字听写')
     install.add_argument('--apply', action='store_true', help='执行安装计划；省略时只预览')
     uninstall = sub.add_parser('uninstall', help='预览恢复计划；添加 --apply 才会移除本程序管理的文件')
     uninstall.add_argument('--apply', action='store_true', help='执行卸载恢复计划；省略时只预览')
@@ -375,7 +379,8 @@ def main():
             settings = Settings.from_dict({'remote_address': args.address, 'sayall_bridge': args.sayall_bridge,
                                            'dictation_helper': args.dictation_helper,
                                            'wechat_wm_classes': args.wechat_window_class,
-                                           'claude_wm_classes': args.claude_window_class})
+                                           'claude_wm_classes': args.claude_window_class,
+                                           'general_vinput': args.general_vinput, 'slack_huddles': args.slack_huddles})
             files, shared = build_plan(layout, settings)
             print('安装计划（将备份 SayAll 语音设置和确认键映射）：')
             for path in files: print('  写入', path)
@@ -385,6 +390,8 @@ def main():
                                if settings.wechat_wm_classes else '关闭'))
             print('Claude 扩展：' + ('已选择；请先确认 Ctrl+D 按住听写、松开停止及 Enter 发送可用'
                                  if settings.claude_wm_classes else '关闭'))
+            print('普通输入框扩展：' + ('启用；请先配置 Fcitx5 Vinput 的右 Alt 与 Hold 模式' if settings.general_vinput else '关闭'))
+            print('Slack 抱团适配：' + ('启用；在 Slack 音频设置选择 SayAll Mic' if settings.slack_huddles else '关闭'))
             if args.apply:
                 if os.geteuid() == 0:
                     raise ValueError('请使用桌面登录用户运行，不要使用 sudo')

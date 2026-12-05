@@ -7,7 +7,7 @@
 import math
 import time
 from evdev import ecodes as E
-from keymap_config import navigation_options
+from keymap_config import navigation_options, editing_context
 
 LONG_PRESS = 0.6
 MAX_MOTION_HOLD = 10.0
@@ -151,8 +151,8 @@ class MouseNavigation:
         # SayAll 0.3.0 将 191 命名为 F20；使用它实际识别的码，不能用 evdev.KEY_F20(190)。
         if self.active and code in (E.KEY_REFRESH, 191):
             button = 'voice'
-        if self.active and button == 'back' and context in ('wechat', 'claude'):
-            # 微信、Claude 输入框在鼠标模式仍可编辑；普通映射负责重复与松开。
+        if self.active and button == 'back' and (context in ('wechat', 'claude') or editing_context(context)):
+            # 已识别的输入框在鼠标模式仍可退格；普通映射负责重复与松开。
             return False
         home = button == 'home' and options['enabled']
         if value != 1 or not (home or (self.active and button in MOUSE_BUTTONS)):

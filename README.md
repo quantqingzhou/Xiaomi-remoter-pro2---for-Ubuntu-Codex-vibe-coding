@@ -6,21 +6,23 @@
 
 **专为 Linux 版 Codex 用户设计。** 把小米蓝牙遥控器 2 Pro 的麦克风和按键接入 Codex 听写，按住说话、松开转写、按确认键发送，用中文语音完成 vibe coding。项目标识为 `xiaomi-codex-remote`。
 
-**0.1.0-alpha.11 · 预发布版** · [快速开始](docs/QUICKSTART.md) · [按键设置](docs/KEY_SETTINGS.md) · [客户端更新后恢复](docs/CLIENT_UPDATES.md) · [微信可选扩展](docs/WECHAT.md) · [验证范围](docs/TESTING.md) · [故障排查](docs/TROUBLESHOOTING.md)
+**0.1.0-alpha.12 · 预发布版** · [快速开始](docs/QUICKSTART.md) · [按键设置](docs/KEY_SETTINGS.md) · [客户端更新后恢复](docs/CLIENT_UPDATES.md) · [微信可选扩展](docs/WECHAT.md) · [验证范围](docs/TESTING.md) · [故障排查](docs/TROUBLESHOOTING.md)
 
 本项目在 [SayAll for Linux](https://github.com/ZXC011/sayall-linux) 的蓝牙音频桥接基础上，提供持续运行的虚拟键盘、Codex 按键映射和断线恢复。Codex 功能使用客户端已有的听写能力，不安装本地语音识别模型。另提供默认关闭的微信语音输入扩展，需用户自行安装 Fcitx5 Vinput 并配置识别服务，详见[微信安装说明](docs/WECHAT.md)。
 
 完整方案默认要求先停用已核实客户端的听写降音量辅助程序，再安装遥控器桥接。播放保护不生效时，遥控器不会启动 F5 听写；不提供跳过检查继续使用的选项。这样从触发源阻止听写主动压低其他应用的播放音量，而不持续强制改写它们的音量。
 
-本版提供可选的[全局鼠标操作](docs/MOUSE_NAVIGATION.md)：长按主页切换，方向键移动，确认点击，菜单键鼠标右键，音量键滚动；切换软件保持模式，微信和已启用接入的 Claude 仍可退格。[下载 alpha.11 预发布版](https://github.com/quantqingzhou/Xiaomi-remoter-pro2---for-Ubuntu-Codex-vibe-coding/releases/tag/v0.1.0-alpha.11)。
+本版提供可选的[全局鼠标操作](docs/MOUSE_NAVIGATION.md)：长按主页切换，方向键移动，确认点击，菜单键鼠标右键，音量键滚动；切换软件保持模式，微信和已启用接入的 Claude 仍可退格。[下载 alpha.12 预发布版](https://github.com/quantqingzhou/Xiaomi-remoter-pro2---for-Ubuntu-Codex-vibe-coding/releases/tag/v0.1.0-alpha.12)。
 
-**alpha.11 新增菜单键单按鼠标右键**：在设置窗口识别菜单实体键并保存，进入鼠标模式后，按一下即可在光标处右击，长按不连发。选择“查看按键模式 → 鼠标模式”，产品图旁明确显示“鼠标右键”；普通模式保留原菜单键配置。详见[本版发布说明](docs/releases/0.1.0-alpha.11.md)。
+**alpha.11 新增菜单键单按鼠标右键**：在设置窗口识别菜单实体键并保存，进入鼠标模式后，按一下即可在光标处右击，长按不连发。选择“查看按键模式 → 鼠标模式”，产品图旁明确显示“鼠标右键”；普通模式保留原菜单键配置。详见[alpha.11 发布说明](docs/releases/0.1.0-alpha.11.md)。
 
 本版另提供可选的 [Claude 听写、发送与退格](docs/CLAUDE.md)，使用 Claude 自带的 Ctrl+D 听写。三个按键已获本机用户实测确认；本轮全局鼠标、Claude 原有功能和多次 GNOME 总览确认也已获用户实测确认。
 
 alpha.9 修复开机或重连时可能遗留的 F5 连发：等待遥控器所有按键松开后再接管，清理旧事件，并在抓取竞态时退回重试。用户已完成微信与 Codex 交叉测试，并于 2026-11-17 反馈已重启、同意发布。详见[发布说明](docs/releases/0.1.0-alpha.9.md)。
 
 alpha.10 新增遥控器电量显示：首页蓝牙状态旁和“状态与日志”中均可查看，20% 及以下变色提示；未连接或读不到时显示未知。窗口打开时自动刷新，无需更改按键配置。详见[电量功能说明](docs/releases/0.1.0-alpha.10.md)。
+
+**alpha.12 新增普通输入框与 Slack 抱团可选扩展**：已配置 Fcitx5 Vinput 的 Obsidian、WPS 和 TXT 编辑器可按住听写；真实输入框默认返回退格、确认回车、菜单打开文本右键菜单。Slack 桌面正在收音时只传麦克风声音，切换窗口也不会误触发听写。两个扩展均默认关闭，启用方法见[应用适配指南](docs/APPS.md)；本机实测和限制见[本版说明](docs/releases/0.1.0-alpha.12.md)。
 
 ## 按键
 
@@ -35,7 +37,7 @@ alpha.10 新增遥控器电量显示：首页蓝牙状态旁和“状态与日�
 
 alpha.8 中，普通模式下 GNOME 活动概览明确打开时，确认键执行 Enter 选中窗口；退出概览后恢复应用原映射。通过 `gdbus` 只读查询状态，查询失败不额外放行 Enter。
 
-先点一下目标应用的消息输入框。程序识别前台窗口，不能判断窗口内部是否正在编辑消息。微信扩展默认关闭，未启用时按“其他软件”处理。
+先点一下目标应用的消息输入框。Codex、微信专用路由仍识别前台窗口；启用普通输入框扩展后，额外读取 Fcitx 焦点元数据判断编辑位置。微信扩展默认关闭，未启用时按“其他软件”处理。
 
 返回键按住期间，在 Codex、已启用的微信与其他软件之间切换，会释放当前输出并等待物理松手，下一次按下按新应用处理；Codex 与微信之间互相切换也会停止连续删除。听写期间不发送确认键；正常 stop 立即释放当前听写键，遗漏 stop 时，检测到松手或设备不可用持续约 1.5 秒后释放。另有 90 秒最长按住保护。
 

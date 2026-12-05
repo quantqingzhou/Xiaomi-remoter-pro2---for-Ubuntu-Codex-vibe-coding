@@ -51,6 +51,13 @@ def main(argv=None):
     try:
         config = load_config()
         check('配置文件', True)
+        if getattr(config, 'general_vinput', False):
+            check('普通输入框扩展：Fcitx5', shutil.which('fcitx5') is not None)
+            check('普通输入框扩展：Vinput', any(shutil.which(name) for name in ['vinput', 'vinput-gui']))
+            check('普通输入框焦点：GObject Python 绑定', importlib.util.find_spec('gi') is not None)
+            print('请确认 Vinput 为 Alt_R + Hold，目标应用已接入 Fcitx5；依赖存在不等于实际转写通过。')
+        if getattr(config, 'slack_huddles', False):
+            print('Slack 抱团适配已启用：选择 SayAll Mic 并解除会内静音；按住发言，松开停止。')
         if config.wechat_wm_classes:
             check('微信扩展：Fcitx5', shutil.which('fcitx5') is not None)
             check('微信扩展：Vinput 工具', any(shutil.which(name) for name in ['vinput', 'vinput-gui']))
