@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from keymap_config import EXTRA_BUTTONS, PROFILES, navigation_options
 
 MODES = {'normal': '普通模式', 'mouse': '鼠标模式'}
-VIEW_PROFILES = {'codex': 'Codex', 'wechat': '微信', 'claude': 'Claude', 'other': '其他软件'}
+VIEW_PROFILES = {'codex': 'Codex', 'wechat': '微信', 'claude': 'Claude', 'antigravity': 'Antigravity', 'other': '其他软件'}
 OVERVIEW_HINT = '普通模式下，GNOME 活动概览打开时，确认键执行 Enter 选择窗口；关闭后恢复原映射。'
 SHORT_NAMES = {'Backspace': '退格', 'Enter': '发送', 'Escape': 'Esc / 取消',
     'Up': '↑', 'Down': '↓', 'Left': '←', 'Right': '→', 'PageUp': '向上翻页',
@@ -25,17 +25,23 @@ class ButtonView:
 
 
 def button_view(data, profile, mode, button):
-    if profile == 'claude':
-        # 界面不创建第四组存储配置：必须准确呈现已验收的固定键和共用键。
+    if profile in ('claude', 'antigravity'):
+        app_label = 'Claude' if profile == 'claude' else 'Antigravity'
+        voice_chord = 'Ctrl + D' if profile == 'claude' else 'Ctrl + M'
+        voice_detail = (
+            'Claude 接入启用后，按住开始录音、松开停止并转写。先点击消息输入框；快捷键须在当前客户端验证可用。'
+            if profile == 'claude' else
+            'Antigravity 接入启用后，按下自动触发 Ctrl+M 开始录音，松手再次触发 Ctrl+M 停止录音（把原生开关转为按住说话）。先点击消息输入框。'
+        )
+        # 界面不创建额外存储配置组：准确呈现已验收的固定键和共用键。
         if button == 'back':
             return ButtonView('退格', '退格 · Backspace',
-                'Claude 接入启用后，在输入框中长按连续删除、松手停止；普通和鼠标模式均可使用。', False, True)
+                f'{app_label} 接入启用后，在输入框中长按连续删除、松手停止；普通和鼠标模式均可使用。', False, True)
         if mode != 'mouse' and button == 'voice':
-            return ButtonView('按住听写', '按住听写 · Ctrl + D',
-                'Claude 接入启用后，按住开始录音、松开停止并转写。先点击消息输入框；快捷键须在当前客户端验证可用。', False, True)
+            return ButtonView('按住听写', '按住听写 · ' + voice_chord, voice_detail, False, True)
         if mode != 'mouse' and button == 'confirm':
             return ButtonView('发送', '发送 · Enter',
-                'Claude 接入启用后，在消息输入框确认文字并发送；听写未结束时不发送。' + OVERVIEW_HINT, False, True)
+                f'{app_label} 接入启用后，在消息输入框确认文字并发送；听写未结束时不发送。' + OVERVIEW_HINT, False, True)
         inherited = button_view(data, 'other', mode, button)
         if inherited.fixed:
             return inherited
@@ -64,7 +70,7 @@ def button_view(data, profile, mode, button):
         if button == 'back' and profile != 'wechat':
             return ButtonView('Esc / 取消', '取消 / Esc',
                 '关闭菜单或取消当前操作；长按主页键退出鼠标模式。'
-                + (' 已启用 Claude 接入的窗口或普通输入框扩展识别的编辑框例外：返回键为退格。' if profile == 'other' else ''), False, True)
+                + (' 已启用 Claude、Antigravity 接入的窗口或普通输入框扩展识别的编辑框例外：返回键为退格。' if profile == 'other' else ''), False, True)
         if button == 'voice':
             return ButtonView('退出后听写', '先退出鼠标模式，再听写',
                 '点击输入框，长按主页键退出鼠标模式，再按住语音键说话。日常听写只显示提示，需先退出此模式；启用 Slack 抱团适配且 Slack 正在收音时，语音键仍可按住发言。', False, True)
@@ -131,7 +137,7 @@ def runtime_mode_status(health, navigation, now, paused=False):
         return 'normal', '当前：普通模式'
     if navigation.get('active') is True and 0 <= now - stamp < 2:
         context = navigation.get('context')
-        labels = {**PROFILES, 'claude': 'Claude'}
+        labels = {**PROFILES, 'claude': 'Claude', 'antigravity': 'Antigravity'}
         if context in labels:
             return 'mouse', '当前：全局鼠标模式 · ' + labels[context]
     return 'unknown', '当前：模式状态待确认'

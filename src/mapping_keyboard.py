@@ -42,7 +42,7 @@ class MappingKeyboard:
         value = self.focus()
         if editing_context(value):
             return value
-        return 'codex' if value is True else value if value in ('codex', 'wechat', 'claude') else 'other'
+        return 'codex' if value is True else value if value in ('codex', 'wechat', 'claude', 'antigravity') else 'other'
 
     def _press(self, codes):
         for code in codes:

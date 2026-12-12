@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""持续运行的 uinput 键盘：Codex F5、微信右 Alt、Claude Ctrl+D。"""
+"""持续运行的 uinput 键盘：Codex F5、微信右 Alt、Claude Ctrl+D、Antigravity Ctrl+M。"""
 from __future__ import annotations
 import fcntl
 import json
@@ -19,6 +19,7 @@ from keymap_config import MappingStore, OUTPUT_CODES
 from key_detection import mouse_mode_active
 from input_focus import focused_input_context
 from slack_audio import slack_capture_active
+from claude_repeat_guard import ClaudeRepeatGuard
 
 RELEASE_GRACE_SECONDS = 1.5
 MAX_HOLD_SECONDS = 90
@@ -44,25 +45,36 @@ def x11_window_context():
             return 'wechat'
         if any(value in getattr(config, 'claude_wm_classes', ()) for value in classes):
             return 'claude'
-        if getattr(config, 'general_vinput', False):
-            kinds = set(re.findall(r'_NET_WM_WINDOW_TYPE_[A-Z_]+', wm_class))
-            allowed = {'_NET_WM_WINDOW_TYPE_NORMAL', '_NET_WM_WINDOW_TYPE_DIALOG'}
-            if classes and (not kinds or kinds <= allowed):
+        kinds = set(re.findall(r'_NET_WM_WINDOW_TYPE_[A-Z_]+', wm_class))
+        allowed = {'_NET_WM_WINDOW_TYPE_NORMAL', '_NET_WM_WINDOW_TYPE_DIALOG'}
+        if classes and (not kinds or kinds <= allowed):
+            if any(value in getattr(config, 'antigravity_wm_classes', ()) for value in classes):
+                return 'antigravity:' + match.group(1).lower()
+            if getattr(config, 'general_vinput', False):
                 return 'vinput:' + match.group(1).lower()
         return None
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
 
 
+def _is_antigravity(value):
+    return isinstance(value, str) and (value == 'antigravity' or value.startswith('antigravity:'))
+
+
 def _input_context_if_enabled():
     try:
         config = load_config()
-        if not getattr(config, 'general_vinput', False):
+        has_antigravity = bool(getattr(config, 'antigravity_wm_classes', ()))
+        if not getattr(config, 'general_vinput', False) and not has_antigravity:
             return None
         routes = {name: app for app, names in [
             ('codex', config.codex_wm_classes), ('wechat', config.wechat_wm_classes),
-            ('claude', getattr(config, 'claude_wm_classes', ()))] for name in names}
-        return focused_input_context(routes)
+            ('claude', getattr(config, 'claude_wm_classes', ())),
+            ('antigravity', getattr(config, 'antigravity_wm_classes', ()))] for name in names}
+        result = focused_input_context(routes)
+        if not getattr(config, 'general_vinput', False) and result != 'blocked' and result != 'antigravity':
+            return None
+        return result
     except ValueError:
         return None
 
@@ -73,16 +85,22 @@ def focused_window_context():
     if window in {'codex', 'wechat', 'claude'}:
         return window
     field = _input_context_if_enabled()
-    return None if field == 'blocked' else window or field
+    if field == 'blocked':
+        return None
+    if _is_antigravity(window):
+        return window
+    return window or (None if field == 'antigravity' else field)
 
 
 def focused_editing_context():
-    """编辑按键需要真实输入框，语音按键继续使用稳定的窗口身份。"""
+    """专用应用直接启用发送与退格；普通软件编辑按键仍需真实输入框。"""
     window = x11_window_context()
     if window in {'codex', 'wechat', 'claude'}:
         return window
+    if _is_antigravity(window):
+        return 'antigravity'
     field = _input_context_if_enabled()
-    return None if field == 'blocked' else field or window
+    return None if field in ('blocked', 'antigravity') else field or window
 
 
 def gnome_overview_active():
@@ -159,7 +177,7 @@ class RemoteState:
 class KeyRelay:
     def __init__(self, keyboard, focus, remote_pressed, clock=time.monotonic, *, playback_safe=None, mappings=None,
                  navigation_active=lambda: False, overview_active=lambda: False,
-                 editing_focus=None, call_active=lambda: False):
+                 editing_focus=None, call_active=lambda: False, repeat_guard=None):
         self.keyboard, self.focus, self.remote_pressed, self.clock = keyboard, focus, remote_pressed, clock
         # 未明确确认保护有效时，不触发可能压低其他软件声音的客户端听写。
         self.playback_safe = playback_safe if playback_safe is not None else lambda: False
@@ -169,9 +187,12 @@ class KeyRelay:
         self.overview_active = overview_active
         self.editing_focus = editing_focus
         self.call_active = call_active
+        self.repeat_guard = repeat_guard
         self.held_code = None
         self.held_codes = ()
+        self.held_toggle = ()
         self.held_context = None
+        self.started_at = 0.0
         self.deadline = 0.0
         self.release_pending_since = None
         self.wait_for_release = False
@@ -185,13 +206,16 @@ class KeyRelay:
         # 保持与原先提供布尔值的 Codex 焦点回调兼容。
         if value is True:
             return 'codex'
-        if isinstance(value, str) and re.fullmatch(r'vinput:(?:0x[0-9a-f]+|ic:[0-9a-f]{32})', value):
+        if isinstance(value, str) and re.fullmatch(
+                r'(?:vinput:(?:0x[0-9a-f]+|ic:[0-9a-f]{32})|antigravity(?::0x[0-9a-f]+)?)', value):
             return value
         return value if isinstance(value, str) and value in {'codex', 'wechat', 'claude'} else None
 
     def _held_key_name(self):
         if self.held_context == 'claude':
             return 'Ctrl+D'
+        if _is_antigravity(self.held_context):
+            return 'Ctrl+M'
         return 'F5' if self.held_code == evdev.ecodes.KEY_F5 else '右 Alt'
 
     def _press_voice(self, codes):
@@ -209,6 +233,24 @@ class KeyRelay:
             raise
         self.held_codes = codes
 
+    def _tap_chord(self, codes):
+        pressed = []
+        error = None
+        try:
+            for code in codes:
+                self.key(code, True)
+                pressed.append(code)
+        except Exception as exc:
+            error = exc
+        finally:
+            for code in reversed(pressed):
+                try:
+                    self.key(code, False)
+                except Exception as exc:
+                    error = error or exc
+        if error:
+            raise error
+
     def _release_voice(self):
         error = None
         for code in reversed(self.held_codes or (self.held_code,)):
@@ -220,16 +262,32 @@ class KeyRelay:
         if error:
             raise error
 
-    def release(self):
+    def release(self, *, allow_toggle_stop=True):
         self.release_pending_since = None
         if self.held:
             name = self._held_key_name()
+            toggle = self.held_toggle
+            target_context = self.held_context
+            started_at = self.started_at
             try:
-                self._release_voice()
+                if toggle:
+                    if (allow_toggle_stop and not self.overview_active()
+                            and self._focus_context() == target_context):
+                        elapsed = self.clock() - started_at
+                        if 0 <= elapsed < 0.06 and self.clock is time.monotonic:
+                            time.sleep(0.06 - elapsed)
+                        self._tap_chord(toggle)
+                else:
+                    self._release_voice()
             finally:
                 self.held = False
                 self.held_code = None
+                self.held_codes = ()
+                self.held_toggle = ()
                 self.held_context = None
+                self.started_at = 0.0
+                if not toggle and self.repeat_guard is not None:
+                    self.repeat_guard.release()
             return f'{name} 已松开'
         return '听写键已处于松开状态'
 
@@ -280,9 +338,28 @@ class KeyRelay:
                 return '跳过听写键：遥控器按键已松开或暂时无法读取'
             if context == 'codex' and not self.playback_safe():
                 return '跳过 F5：客户端播放保护未生效或已被更新覆盖，请先运行诊断并恢复保护'
+            if _is_antigravity(context):
+                # Antigravity 的 Ctrl+M 为开关式：按下触发一次开始录音，松开再次触发停止录音。
+                codes = (evdev.ecodes.KEY_LEFTCTRL, evdev.ecodes.KEY_M)
+                self._tap_chord(codes)
+                self.held_code, self.held_toggle, self.held_context = codes[-1], codes, context
+                self.started_at = self.clock()
+                self.held, self.deadline = True, self.started_at + MAX_HOLD_SECONDS
+                self.release_pending_since = None
+                return 'Ctrl+M 已按下'
             codes = ((evdev.ecodes.KEY_LEFTCTRL, evdev.ecodes.KEY_D) if context == 'claude' else
                      (evdev.ecodes.KEY_F5,) if context == 'codex' else (evdev.ecodes.KEY_RIGHTALT,))
-            self._press_voice(codes)
+            if context == 'claude' and self.repeat_guard is not None:
+                self.repeat_guard.acquire()
+                if self.remote_pressed() is not True or self._focus_context() != context:
+                    self.repeat_guard.release()
+                    return '跳过 Claude：准备听写期间按键已松开或焦点已切换'
+            try:
+                self._press_voice(codes)
+            except BaseException:
+                if self.repeat_guard is not None:
+                    self.repeat_guard.release()
+                raise
             code = codes[-1]
             self.held_code, self.held_context = code, context
             self.held, self.deadline = True, self.clock() + MAX_HOLD_SECONDS
@@ -293,7 +370,7 @@ class KeyRelay:
                 return '跳过确认键：听写键仍按住'
             self.mappings.refresh()
             context = self._focus_context(editing=True)
-            codes = ((evdev.ecodes.KEY_ENTER,) if context == 'claude'
+            codes = ((evdev.ecodes.KEY_ENTER,) if context == 'claude' or _is_antigravity(context)
                      else self.mappings.codes('confirm', context))
             pressed = []
             try:
@@ -307,7 +384,8 @@ class KeyRelay:
         if action == 'send':
             if self.held or self.wait_for_release:
                 return '跳过 Enter：听写键仍按住'
-            if self._focus_context(editing=True) not in {'codex', 'wechat', 'claude'}:
+            edit_ctx = self._focus_context(editing=True)
+            if edit_ctx not in {'codex', 'wechat', 'claude'} and not _is_antigravity(edit_ctx):
                 return '跳过 Enter：当前窗口未启用遥控器发送'
             self.key(evdev.ecodes.KEY_ENTER, True)
             self.key(evdev.ecodes.KEY_ENTER, False)
@@ -325,7 +403,7 @@ class KeyRelay:
             return self.release() + '（鼠标模式已启用）'
         if self._focus_context() != self.held_context:
             self.wait_for_release = True
-            return self.release() + '（已切换应用，请松开语音键后再录音）'
+            return self.release(allow_toggle_stop=False) + '（已切换应用，请松开语音键后再录音）'
         if self.held_context == 'codex' and not self.playback_safe():
             return self.release() + '（客户端播放保护失效，已停止触发听写）'
         now = self.clock()
@@ -355,7 +433,8 @@ def serve():
                              playback_safe=lambda: is_protected(Path(config.dictation_helper)), mappings=MappingStore(),
                              navigation_active=mouse_mode_active, overview_active=gnome_overview_active,
                              editing_focus=focused_editing_context,
-                             call_active=slack_capture_active if config.slack_huddles else lambda: False)
+                             call_active=slack_capture_active if config.slack_huddles else lambda: False,
+                             repeat_guard=ClaudeRepeatGuard())
             running = True
 
             def shutdown(_signum, _frame):

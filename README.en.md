@@ -6,7 +6,9 @@
 
 **Designed for Linux users of the Codex desktop client.** Use a Xiaomi Bluetooth Remote 2 Pro for voice coding: hold its voice button to dictate, release to finish, and press the center button to send.
 
-**0.1.0-alpha.12 — pre-release.** The settings window and desktop notifications currently use Chinese. This README provides English setup and operation instructions.
+**0.1.0-alpha.13 — pre-release.** The settings window and desktop notifications currently use Chinese. This README provides English setup and operation instructions.
+
+**alpha.13 adds optional Antigravity dictation, send and Backspace and improves Claude hold-to-talk.** Check Ctrl+M or Ctrl+D first. Claude dictation briefly suspends GNOME keyboard repeat across the desktop. See the [setup flags and limitations](docs/releases/0.1.0-alpha.13.md). Codex still uses the existing playback protection.
 
 Built on [SayAll for Linux](https://github.com/ZXC011/sayall-linux), this project adds application-specific keys, playback protection, reconnect checks, a visual key editor, and status diagnostics. Codex dictation uses the client's existing speech recognition; this project does not install a local speech recognition model. It is an independent community project, not an official Xiaomi or OpenAI product.
 
@@ -37,7 +39,7 @@ In normal mode, OK sends Enter while GNOME explicitly reports that its Activitie
 
 ## Optional global mouse navigation (alpha.8)
 
-[Download the alpha.12 pre-release](https://github.com/quantqingzhou/Xiaomi-remoter-pro2---for-Ubuntu-Codex-vibe-coding/releases/tag/v0.1.0-alpha.12). To enable mouse navigation, expand the mouse controls in the settings window, identify the Home button, enable the feature, and save. Mouse navigation works in all applications, including Claude. Legacy configurations keep mouse navigation disabled.
+[Download the alpha.13 pre-release](https://github.com/quantqingzhou/Xiaomi-remoter-pro2---for-Ubuntu-Codex-vibe-coding/releases/tag/v0.1.0-alpha.13). To enable mouse navigation, expand the mouse controls in the settings window, identify the Home button, enable the feature, and save. Mouse navigation works in all applications, including Claude. Legacy configurations keep mouse navigation disabled.
 
 Hold Home for about 0.6 seconds to enter or exit mouse mode. A short Home press retains its configured action (for example Super), dispatched on release. In mouse mode, directions move the pointer with acceleration; OK clicks on a short release or right-clicks after a long hold; volume buttons scroll. Back retains the configured WeChat action (Backspace by default), sends Backspace in a recognized Claude window, and sends Esc elsewhere. Backspace supports hold-to-repeat. TV and Power retain their application mappings, including WeChat Alt+A screenshots.
 

@@ -151,7 +151,7 @@ class MouseNavigation:
         # SayAll 0.3.0 将 191 命名为 F20；使用它实际识别的码，不能用 evdev.KEY_F20(190)。
         if self.active and code in (E.KEY_REFRESH, 191):
             button = 'voice'
-        if self.active and button == 'back' and (context in ('wechat', 'claude') or editing_context(context)):
+        if self.active and button == 'back' and (context in ('wechat', 'claude', 'antigravity') or editing_context(context)):
             # 已识别的输入框在鼠标模式仍可退格；普通映射负责重复与松开。
             return False
         home = button == 'home' and options['enabled']

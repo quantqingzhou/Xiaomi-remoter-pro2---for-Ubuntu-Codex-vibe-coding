@@ -6,6 +6,8 @@
     "chatgpt"
   ],
   "wechat_wm_classes": [],
+  "claude_wm_classes": [],
+  "antigravity_wm_classes": [],
   "sayall_bridge": "/usr/bin/sayall-bridge",
   "sayall_config": null,
   "dictation_helper": "/usr/lib/chatgpt/resources/native/dictation-ducking",

@@ -35,6 +35,7 @@ class Settings:
     dictation_helper: str = DEFAULT_DICTATION_HELPER
     wechat_wm_classes: tuple = ()
     claude_wm_classes: tuple = ()
+    antigravity_wm_classes: tuple = ()
     general_vinput: bool = False
     slack_huddles: bool = False
 
@@ -42,7 +43,7 @@ class Settings:
     def from_dict(cls, data):
         if not isinstance(data, dict):
             raise ValueError('配置必须是 JSON 对象')
-        allowed = {'remote_address', 'vendor_id', 'product_id', 'codex_wm_classes', 'sayall_bridge', 'sayall_config', 'dictation_helper', 'wechat_wm_classes', 'claude_wm_classes', 'general_vinput', 'slack_huddles'}
+        allowed = {'remote_address', 'vendor_id', 'product_id', 'codex_wm_classes', 'sayall_bridge', 'sayall_config', 'dictation_helper', 'wechat_wm_classes', 'claude_wm_classes', 'antigravity_wm_classes', 'general_vinput', 'slack_huddles'}
         unknown = set(data) - allowed
         if unknown:
             raise ValueError('未知配置项：' + ', '.join(sorted(unknown)))
@@ -66,6 +67,12 @@ class Settings:
         claude = tuple(x.strip().lower() for x in claude)
         if set(claude) & (set(classes) | set(wechat)):
             raise ValueError('Claude 的窗口类名不能与 Codex 或微信重复')
+        antigravity = data.get('antigravity_wm_classes', [])
+        if not isinstance(antigravity, list) or not all(isinstance(x, str) and x.strip() for x in antigravity):
+            raise ValueError('antigravity_wm_classes 必须是窗口类名列表；空列表表示关闭 Antigravity 扩展')
+        antigravity = tuple(x.strip().lower() for x in antigravity)
+        if set(antigravity) & (set(classes) | set(wechat) | set(claude)):
+            raise ValueError('Antigravity 的窗口类名不能与 Codex、微信或 Claude 重复')
         bridge = data.get('sayall_bridge', '/usr/bin/sayall-bridge')
         if not isinstance(bridge, str) or not Path(bridge).is_absolute() or '\n' in bridge or '\x00' in bridge:
             raise ValueError('sayall_bridge 必须是绝对路径')
@@ -80,7 +87,7 @@ class Settings:
             raise ValueError('dictation_helper 必须是客户端 native/dictation-ducking 的绝对路径')
         return cls(address, device_id(data.get('vendor_id', '2717')),
                    device_id(data.get('product_id', '32b8')),
-                   classes, bridge, shared, helper, wechat, claude,
+                   classes, bridge, shared, helper, wechat, claude, antigravity,
                    data.get('general_vinput', False), data.get('slack_huddles', False))
 
     def to_dict(self):
@@ -90,6 +97,7 @@ class Settings:
                 'sayall_config': self.sayall_config, 'dictation_helper': self.dictation_helper,
                 'wechat_wm_classes': list(self.wechat_wm_classes),
                 'claude_wm_classes': list(self.claude_wm_classes),
+                'antigravity_wm_classes': list(self.antigravity_wm_classes),
                 'general_vinput': self.general_vinput, 'slack_huddles': self.slack_huddles}
 
 

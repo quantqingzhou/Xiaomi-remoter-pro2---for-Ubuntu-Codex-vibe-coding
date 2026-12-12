@@ -20,12 +20,23 @@ class PresentationTests(unittest.TestCase):
 
     def test_preview_does_not_modify_configuration(self):
         before = copy.deepcopy(self.data)
-        for profile in ('codex','wechat','claude','other'):
+        for profile in ('codex','wechat','claude','antigravity','other'):
             for mode in ('normal','mouse'):
                 for name in BUTTONS:
                     view = self.view(profile,mode,name)
                     self.assertTrue(view.short and view.title and view.detail)
         self.assertEqual(self.data,before)
+
+    def test_antigravity_dedicated_keys_and_shared_inheritance(self):
+        self.data['profiles']['other'].update(back='Ctrl+Z', confirm='disabled', home='Super')
+        for button, text in (('voice','Ctrl + M'),('confirm','Enter'),('back','Backspace')):
+            view = self.view('antigravity','normal',button)
+            self.assertIn(text, view.title)
+            self.assertFalse(view.editable)
+            self.assertTrue(view.fixed)
+        self.assertIn('Backspace', self.view('antigravity','mouse','back').title)
+        self.assertIn('Super', self.view('antigravity','normal','home').title)
+        self.assertNotIn('antigravity', self.data['profiles'])
 
     def test_claude_dedicated_keys_do_not_inherit_other_overrides(self):
         self.data['profiles']['other'].update(back='Ctrl+Z', confirm='disabled')
@@ -160,7 +171,7 @@ class RuntimeStatusTests(unittest.TestCase):
     def test_live_mouse_status_names_actual_application(self):
         self.assertEqual(runtime_mode_status({'time':100},{'time':100,'active':True,'context':'wechat'},101),
                          ('mouse','当前：全局鼠标模式 · 微信'))
-        for context, label in (('claude','Claude'),('other','其他软件')):
+        for context, label in (('claude','Claude'),('antigravity','Antigravity'),('other','其他软件')):
             self.assertEqual(runtime_mode_status({'time':100},{'time':100,'active':True,'context':context},101),
                              ('mouse','当前：全局鼠标模式 · '+label))
 

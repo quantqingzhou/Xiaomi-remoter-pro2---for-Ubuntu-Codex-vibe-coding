@@ -659,7 +659,7 @@ def main():
                 self.navigation_speeds[field] = picker
                 row.append(picker)
                 mouse_box.append(row)
-            mouse_hint = Gtk.Label(label='长按主页全局切换，短按保留原动作。方向键移动，确认点击，菜单键右击（需先识别）；长按确认也可右击。音量键滚动。返回键：微信沿用设置，Claude 为退格，其他为 Esc。听写前先点击输入框并退出鼠标模式。', xalign=0, wrap=True)
+            mouse_hint = Gtk.Label(label='长按主页全局切换，短按保留原动作。方向键移动，确认点击，菜单键右击（需先识别）；长按确认也可右击。音量键滚动。返回键：微信沿用设置，Claude 与 Antigravity 为退格，其他为 Esc。听写前先点击输入框并退出鼠标模式。', xalign=0, wrap=True)
             mouse_hint.set_max_width_chars(26)
             mouse_hint.add_css_class('muted')
             mouse_box.append(mouse_hint)
@@ -868,7 +868,8 @@ def main():
             self.update_summary()
 
         def update_summary(self):
-            items = self.draft['profiles']['other' if self.profile == 'claude' else self.profile]
+            shared_profile = self.profile in ('claude', 'antigravity')
+            items = self.draft['profiles']['other' if shared_profile else self.profile]
             descriptions = [f'{BUTTONS[b][0]} → {a}' for b, a in items.items() if a != 'default']
             self.summary.set_text('  ·  '.join(descriptions) if descriptions else '当前应用使用默认按键配置')
             action = items.get(self.selected, 'default')
@@ -898,8 +899,8 @@ def main():
                 note = '长按主页切换全局鼠标模式；这里仅查看按键。'
             else:
                 note = '普通模式用于听写和文字编辑。'
-            if self.profile == 'claude' and not mouse:
-                note = '启用 Claude 接入后生效；语音、发送和退格为专用按键。'
+            if self.profile in ('claude', 'antigravity') and not mouse:
+                note = f'启用 {PROFILES[self.profile]} 接入后生效；语音、发送和退格为专用按键。'
             self.mode_note.set_text(note)
             for name in BUTTONS:
                 view = button_view(self.draft, self.profile, self.view_mode, name)
@@ -917,7 +918,7 @@ def main():
             self.current.set_text(view.title)
             self.function_detail.set_text(view.detail)
             self.function_scope.set_text('固定操作' if view.fixed else
-                '沿用其他软件配置' if self.profile == 'claude' else
+                '沿用其他软件配置' if self.profile in ('claude', 'antigravity') else
                 '与普通模式共用设置' if mouse and view.editable else
                 '专用语音键' if not view.editable else '可自定义')
             self.action_label.set_text(view.edit_label)
@@ -939,9 +940,10 @@ def main():
             self.heading.set_text(BUTTONS[name][0] + '键')
             self.device_caption.set_text(BUTTONS[name][0] + '键')
             self.context_caption.set_text(PROFILES[self.profile] + '  /  按键功能')
+            shared_profile = self.profile in ('claude', 'antigravity')
             view = button_view(self.draft, self.profile, self.view_mode, name)
-            self.shared_edit.set_visible(self.profile == 'claude' and not view.fixed)
-            self.reset_profile_button.set_sensitive(self.profile != 'claude')
+            self.shared_edit.set_visible(shared_profile and not view.fixed)
+            self.reset_profile_button.set_sensitive(not shared_profile)
             learned = name not in EXTRA_BUTTONS or name in self.draft['extra_buttons']
             self.binding_badge.set_text('已识别' if learned else '待识别')
             (self.binding_badge.remove_css_class if learned else self.binding_badge.add_css_class)('needs-binding')
@@ -952,7 +954,7 @@ def main():
             self.bind.set_label('重新识别此键' if learned else '识别' + BUTTONS[name][0] + '键')
             self.binding_message.set_text('实体按键已对应，可以直接设置动作。' if learned else '这个实体按键还没有对应到电脑。点下方按钮，然后轻按遥控器上的' + BUTTONS[name][0] + '键。')
             (self.binding_box.add_css_class if learned else self.binding_box.remove_css_class)('binding-complete')
-            action = self.draft['profiles']['other' if self.profile == 'claude' else self.profile].get(name, 'default')
+            action = self.draft['profiles']['other' if shared_profile else self.profile].get(name, 'default')
             values = [key for key, _ in PRESETS]
             self.actions.set_selected(values.index(action) if action in values else len(values) - 1)
             self.entry.set_text(action if action not in ('default', 'disabled') else '')
@@ -960,9 +962,9 @@ def main():
             if name == 'voice':
                 self.hint.set_text('语音键使用专用收音流程，暂不支持改为普通快捷键。')
             elif view.fixed:
-                self.hint.set_text('这是已启用接入后的 Claude 专用操作。' if self.profile == 'claude' and self.view_mode == 'normal'
+                self.hint.set_text(f'这是已启用接入后的 {PROFILES[self.profile]} 专用操作。' if shared_profile and self.view_mode == 'normal'
                     else '这是此模式的固定操作。普通模式的自定义设置仍会保留。')
-            elif self.profile == 'claude':
+            elif shared_profile:
                 self.hint.set_text('此键与其他软件共用设置；点击上方入口编辑。')
             else:
                 target = '仅在' + PROFILES[self.profile] + '位于前台时生效。' if self.profile != 'other' else '适用于 Codex、微信之外的窗口。'
@@ -1063,8 +1065,8 @@ def main():
             dialog.present()
 
         def reset_profile(self, *_):
-            if self.profile == 'claude':
-                self.message('Claude 专用键为固定操作；共用按键请到“其他软件”页编辑。')
+            if self.profile in ('claude', 'antigravity'):
+                self.message(f'{PROFILES[self.profile]} 专用键为固定操作；共用按键请到“其他软件”页编辑。')
                 return
             self.draft['profiles'][self.profile] = {}
             self.select(self.selected)

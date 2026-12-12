@@ -6,13 +6,15 @@
 
 **专为 Linux 版 Codex 用户设计。** 把小米蓝牙遥控器 2 Pro 的麦克风和按键接入 Codex 听写，按住说话、松开转写、按确认键发送，用中文语音完成 vibe coding。项目标识为 `xiaomi-codex-remote`。
 
-**0.1.0-alpha.12 · 预发布版** · [快速开始](docs/QUICKSTART.md) · [按键设置](docs/KEY_SETTINGS.md) · [客户端更新后恢复](docs/CLIENT_UPDATES.md) · [微信可选扩展](docs/WECHAT.md) · [验证范围](docs/TESTING.md) · [故障排查](docs/TROUBLESHOOTING.md)
+**0.1.0-alpha.13 · 预发布版** · [快速开始](docs/QUICKSTART.md) · [按键设置](docs/KEY_SETTINGS.md) · [客户端更新后恢复](docs/CLIENT_UPDATES.md) · [微信可选扩展](docs/WECHAT.md) · [验证范围](docs/TESTING.md) · [故障排查](docs/TROUBLESHOOTING.md)
+
+**alpha.13 新增可选的 Antigravity 听写、发送和退格，改进 Claude 长按听写。** 先验证 Ctrl+M 或 Ctrl+D 的行为。Claude 听写期间会短暂暂停 GNOME 全局按键重复。启用参数与限制见[本版说明](docs/releases/0.1.0-alpha.13.md)。Codex 仍使用原有播放保护。
 
 本项目在 [SayAll for Linux](https://github.com/ZXC011/sayall-linux) 的蓝牙音频桥接基础上，提供持续运行的虚拟键盘、Codex 按键映射和断线恢复。Codex 功能使用客户端已有的听写能力，不安装本地语音识别模型。另提供默认关闭的微信语音输入扩展，需用户自行安装 Fcitx5 Vinput 并配置识别服务，详见[微信安装说明](docs/WECHAT.md)。
 
 完整方案默认要求先停用已核实客户端的听写降音量辅助程序，再安装遥控器桥接。播放保护不生效时，遥控器不会启动 F5 听写；不提供跳过检查继续使用的选项。这样从触发源阻止听写主动压低其他应用的播放音量，而不持续强制改写它们的音量。
 
-本版提供可选的[全局鼠标操作](docs/MOUSE_NAVIGATION.md)：长按主页切换，方向键移动，确认点击，菜单键鼠标右键，音量键滚动；切换软件保持模式，微信和已启用接入的 Claude 仍可退格。[下载 alpha.12 预发布版](https://github.com/quantqingzhou/Xiaomi-remoter-pro2---for-Ubuntu-Codex-vibe-coding/releases/tag/v0.1.0-alpha.12)。
+本版提供可选的[全局鼠标操作](docs/MOUSE_NAVIGATION.md)：长按主页切换，方向键移动，确认点击，菜单键鼠标右键，音量键滚动；切换软件保持模式，微信和已启用接入的 Claude 仍可退格。[下载 alpha.13 预发布版](https://github.com/quantqingzhou/Xiaomi-remoter-pro2---for-Ubuntu-Codex-vibe-coding/releases/tag/v0.1.0-alpha.13)。
 
 **alpha.11 新增菜单键单按鼠标右键**：在设置窗口识别菜单实体键并保存，进入鼠标模式后，按一下即可在光标处右击，长按不连发。选择“查看按键模式 → 鼠标模式”，产品图旁明确显示“鼠标右键”；普通模式保留原菜单键配置。详见[alpha.11 发布说明](docs/releases/0.1.0-alpha.11.md)。
 

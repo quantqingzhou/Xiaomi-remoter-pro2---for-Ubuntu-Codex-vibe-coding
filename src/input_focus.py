@@ -32,7 +32,7 @@ def context_from_debug_info(info, program_routes=None):
     if not program or program in {'gnome-shell', 'ibus', 'fcitx5'}:
         return 'blocked'
     route = (program_routes or {}).get(program)
-    if route in {'codex', 'wechat', 'claude'}:
+    if route in {'codex', 'wechat', 'claude', 'antigravity'}:
         return route
     return 'vinput:ic:' + context_id.lower()
 
